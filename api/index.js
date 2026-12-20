@@ -24,7 +24,11 @@ async function getApp() {
 export default async function handler(req, res) {
     try {
         const app = await getApp();
-        app.server.emit('request', req, res);
+        await new Promise((resolve) => {
+            res.once('finish', resolve);
+            res.once('close', resolve);
+            app.server.emit('request', req, res);
+        });
     } catch (err) {
         console.error('[Vercel Handler] Failed to handle request:', err);
         if (!res.headersSent) {
