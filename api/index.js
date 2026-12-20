@@ -1,0 +1,41 @@
+import { createServer } from '../dist/app.js';
+
+let appPromise;
+
+async function getApp() {
+    if (!appPromise) {
+        appPromise = createServer()
+            .then(async (server) => {
+                const app = server.getInstance();
+                await app.ready();
+                return app;
+            })
+            .catch((err) => {
+                appPromise = undefined;
+                throw err;
+            });
+    }
+    return appPromise;
+}
+
+/**
+ * Vercel Serverless Function entrypoint for the Fastify OMSS server.
+ */
+export default async function handler(req, res) {
+    try {
+        const app = await getApp();
+        app.server.emit('request', req, res);
+    } catch (err) {
+        console.error('[Vercel Handler] Failed to handle request:', err);
+        if (!res.headersSent) {
+            res.statusCode = 500;
+            res.setHeader('Content-Type', 'application/json');
+            res.end(
+                JSON.stringify({
+                    error: 'Server initialization failed',
+                    message: err instanceof Error ? err.message : String(err)
+                })
+            );
+        }
+    }
+}
