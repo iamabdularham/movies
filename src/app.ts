@@ -1,3 +1,4 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
 import { OMSSServer } from '@omss/framework';
 import 'dotenv/config';
 import { knownThirdPartyProxies } from './thirdPartyProxies.js';
@@ -77,4 +78,34 @@ export async function createServer(): Promise<OMSSServer> {
     registerProviders(registry);
 
     return server;
+}
+
+let appPromise: Promise<import('fastify').FastifyInstance> | undefined;
+
+async function getApp() {
+    if (!appPromise) {
+        appPromise = createServer()
+            .then(async (server) => {
+                const app = server.getInstance();
+                await app.ready();
+                return app;
+            })
+            .catch((err) => {
+                appPromise = undefined;
+                throw err;
+            });
+    }
+    return appPromise;
+}
+
+/**
+ * Vercel Node.js entrypoint handler.
+ */
+export default async function handler(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const app = await getApp();
+    await new Promise<void>((resolve) => {
+        res.once('finish', resolve);
+        res.once('close', resolve);
+        app.server.emit('request', req, res);
+    });
 }
