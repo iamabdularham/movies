@@ -1,10 +1,9 @@
-import { createServer } from '../dist/app.js';
-
 let appPromise;
 
 async function getApp() {
     if (!appPromise) {
-        appPromise = createServer()
+        appPromise = import('../dist/app.js')
+            .then(({ createServer }) => createServer())
             .then(async (server) => {
                 const app = server.getInstance();
                 await app.ready();
@@ -37,7 +36,8 @@ export default async function handler(req, res) {
             res.end(
                 JSON.stringify({
                     error: 'Server initialization failed',
-                    message: err instanceof Error ? err.message : String(err)
+                    message: err instanceof Error ? err.message : String(err),
+                    stack: err instanceof Error ? err.stack : undefined
                 })
             );
         }
